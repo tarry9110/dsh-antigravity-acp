@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AcpClient } from '../acp/client.js';
+import { AcpClient, supportsHttpMcp } from '../acp/client.js';
 import { EventMapper, finishReason } from '../acp/events.js';
 import { aborted, acpError, classify } from '../acp/errors.js';
 import { buildPrompt } from '../prompt.js';
@@ -199,17 +199,18 @@ export class ToolSessions {
             stop: '',
             listeners: [],
         };
-        b.bridge = new DshMcpBridge(o.tools ?? [], (call) => this.queueTool(b, call));
+        b.bridge = new DshMcpBridge(o.tools ?? [], (call) => this.queueTool(b, call), this.config.maxBridgeTools, this.config.maxMcpCatalogBytes, this.config.enforceSubagentRoute ? this.config.defaultSubagentRoute : undefined);
         this.bindings.set(key, b);
         this.watch(b, o.signal);
         try {
             await client.start(b.controller.signal);
-            if (!client.initializeResult?.agentCapabilities?.mcpCapabilities?.http)
+            if (!supportsHttpMcp(client.initializeResult))
                 throw acpError('Official ACP server does not advertise HTTP MCP support.', 'ACP_MCP_UNSUPPORTED');
             const descriptor = await b.bridge.start();
             const session = await client.newSession(b.controller.signal, true, [descriptor]);
             b.sessionId = session.sessionId;
             await client.selectModel(session, o.model, b.controller.signal);
+            await client.selectThoughtLevel(session, o.reasoningEffort, b.controller.signal);
             client.onUpdate = (event) => {
                 if (event.sessionId !== b.sessionId || b.done)
                     return;
@@ -217,8 +218,13 @@ export class ToolSessions {
                 if (u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') {
                     if (b.bridge.owns(u))
                         b.trustedAcpIds.add(u.toolCallId);
-                    else if (!b.trustedAcpIds.has(u.toolCallId))
-                        this.fail(b, acpError('Antigravity attempted a native tool outside the DSH MCP bridge. The request was cancelled.', 'ACP_NATIVE_TOOLS_UNSUPPORTED'));
+                    else if (!b.trustedAcpIds.has(u.toolCallId)) {
+                        const label = (typeof u.name === 'string' &&
+                            u.name) ||
+                            (typeof u.title === 'string' && u.title) ||
+                            'unknown';
+                        this.fail(b, acpError(`Antigravity attempted a native tool (${label}) outside the DSH MCP bridge. The request was cancelled.`, 'ACP_NATIVE_TOOLS_UNSUPPORTED'));
+                    }
                     return; // Agent-owned ACP updates are never fabricated into DSH tool calls.
                 }
                 const w = b.writer;

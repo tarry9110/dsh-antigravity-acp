@@ -2,18 +2,35 @@ import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { acpError } from './errors.js';
 import { ensureOfficialServer } from './installer.js';
+export function localBinaryCandidates() {
+    const home = homedir();
+    if (process.platform === 'win32') {
+        const localAppData = process.env.LOCALAPPDATA || join(home, 'AppData', 'Local');
+        return [
+            join(localAppData, 'agy', 'bin', 'agy.exe'),
+            'agy.exe',
+            'agy',
+            'agy_acp_server.exe',
+            join(home, '.local', 'bin', 'agy_acp_server.exe'),
+            join(home, '.local', 'share', 'antigravity-acp', 'agy_acp_server.exe'),
+        ];
+    }
+    return [
+        'agy',
+        join(home, '.local', 'bin', 'agy'),
+        '/opt/homebrew/bin/agy',
+        '/usr/local/bin/agy',
+        'agy_acp_server.par',
+        'agy_acp_server',
+        join(home, '.local', 'bin', 'agy_acp_server.par'),
+        join(home, '.local', 'bin', 'agy_acp_server'),
+        join(home, '.local', 'share', 'antigravity-acp', 'agy_acp_server.par'),
+        join(home, '.local', 'share', 'antigravity-acp', 'agy_acp_server'),
+    ];
+}
 export async function resolveCommand(config, runtime, signal, notify) {
     const explicit = config.command || process.env.AGY_ACP_BIN;
-    const names = process.platform === 'win32'
-        ? ['agy_acp_server.exe']
-        : ['agy_acp_server.par', 'agy_acp_server'];
-    const candidates = explicit
-        ? [explicit]
-        : [
-            ...names,
-            ...names.map((n) => join(homedir(), '.local', 'bin', n)),
-            ...names.map((n) => join(homedir(), '.local', 'share', 'antigravity-acp', n)),
-        ];
+    const candidates = explicit ? [explicit] : localBinaryCandidates();
     for (const command of candidates) {
         signal?.throwIfAborted();
         try {
@@ -32,16 +49,23 @@ export async function resolveCommand(config, runtime, signal, notify) {
         });
         return runtime.resolveExecutable(command, undefined, signal);
     }
-    throw acpError('Official Antigravity ACP binary was not found. Remove an invalid command override or enable automatic installation, then retry in DSH.', 'ACP_BINARY_MISSING');
+    throw acpError('Official Antigravity ACP binary was not found. Install Google Antigravity CLI (`agy`), set command override, or enable automatic installation, then retry in DSH.', 'ACP_BINARY_MISSING');
 }
 export function serverArgs(config, command) {
     // Both Linux architectures in the official Registry require this flag.
     const name = basename(command);
+    const lower = name.toLowerCase();
+    const isAgyCli = lower === 'agy' || lower === 'agy.exe';
+    let base = isAgyCli && config.args[0] !== 'acp' ? ['acp', ...config.args] : [...config.args];
+    if (isAgyCli &&
+        !base.some((a) => a === '--disable-telemetry' || a === '--disable_telemetry')) {
+        base = [...base, '--disable-telemetry'];
+    }
     return process.platform === 'linux' &&
         ['agy_acp_server.par', 'agy_acp_server'].includes(name) &&
-        !config.args.some((a) => a.startsWith('--uid='))
-        ? ['--uid=', ...config.args]
-        : [...config.args];
+        !base.some((a) => a.startsWith('--uid='))
+        ? ['--uid=', ...base]
+        : base;
 }
 export async function disposeProcess(child, graceMs) {
     child.stdin?.end();

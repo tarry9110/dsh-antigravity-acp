@@ -7,6 +7,10 @@ export function modelOption(session) {
     return (session.configOptions?.find((c) => c.category === 'model') ??
         session.configOptions?.find((c) => c.id === 'model'));
 }
+export function thoughtLevelOption(session) {
+    return (session.configOptions?.find((c) => c.category === 'thought_level') ??
+        session.configOptions?.find((c) => c.id === 'thought_level'));
+}
 export function modelCatalog(session) {
     const option = modelOption(session);
     if (option)

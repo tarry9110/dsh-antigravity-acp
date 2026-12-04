@@ -13,6 +13,12 @@ export function modelOption(session: NewSessionResponse): SessionConfigOption | 
     session.configOptions?.find((c) => c.id === 'model')
   );
 }
+export function thoughtLevelOption(session: NewSessionResponse): SessionConfigOption | undefined {
+  return (
+    session.configOptions?.find((c) => c.category === 'thought_level') ??
+    session.configOptions?.find((c) => c.id === 'thought_level')
+  );
+}
 export function modelCatalog(session: NewSessionResponse): { id: string; name: string }[] {
   const option = modelOption(session);
   if (option) return selectValues(option).map((c) => ({ id: c.value, name: c.name }));

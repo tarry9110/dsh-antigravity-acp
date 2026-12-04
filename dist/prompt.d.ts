@@ -1,5 +1,5 @@
 import type { AcpGenerateOptions as GenerateOptions } from './request.js';
-import type { Config } from './config.js';
+import { type Config } from './config.js';
 type Message = GenerateOptions['messages'][number];
 /**
  * Antigravity silently cuts one ACP user request after ~192,000 UTF-8 bytes,

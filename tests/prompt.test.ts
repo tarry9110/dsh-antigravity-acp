@@ -47,7 +47,7 @@ describe('ACP prompt budget', () => {
   it('does not duplicate MCP tool schemas that the dsh-bridge server already serves', () => {
     const tools = [{ name: 'read', description: 'x'.repeat(5000), parameters: { type: 'object' } }];
     const plan = planPrompt(request([user('hi')], { tools }), resolveConfig());
-    expect(plan.prompt).toContain('dsh-bridge');
+    expect(plan.prompt).toContain('dsh MCP server');
     expect(plan.prompt).not.toContain('x'.repeat(100));
     expect(plan.prompt).not.toContain('dshMcpTools');
   });
@@ -95,6 +95,29 @@ describe('ACP prompt budget', () => {
     expect(clipped.startsWith('início')).toBe(true);
     expect(clipped.endsWith('fim')).toBe(true);
     expect(clipped).not.toContain('�');
+  });
+
+  it('injects built-in commander protocol with dynamic subagent route only on bridged non-auxiliary turns', () => {
+    const tools = [{ name: 'subagent', description: 'delegate', parameters: { type: 'object' } }];
+    const cfg = resolveConfig({
+      commanderProtocolEnabled: true,
+      defaultSubagentRoute: {
+        provider: 'deepseek-account',
+        model: 'deepseek-flash',
+        reasoningEffort: 'high',
+      },
+    });
+    const bridgedPlan = planPrompt(request([user('build app')], { tools }), cfg);
+    expect(bridgedPlan.prompt).toContain('主从分工协作规范');
+    expect(bridgedPlan.prompt).toContain('"deepseek-account"');
+    expect(bridgedPlan.prompt).toContain('"deepseek-flash"');
+    expect(bridgedPlan.prompt).toContain('"high"');
+
+    const titlePlan = planPrompt(
+      { ...request([user('build app')], { tools }), purpose: 'session-title' },
+      cfg,
+    );
+    expect(titlePlan.prompt).not.toContain('主从分工协作规范');
   });
 
   it('accepts compaction sampling hints unless strict option checks are configured', () => {

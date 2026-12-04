@@ -6,7 +6,19 @@ import { methods, } from '@agentclientprotocol/sdk';
 import { connectTransport } from './transport.js';
 import { disposeProcess, resolveCommand, serverArgs } from './process.js';
 import { aborted, acpError, classify } from './errors.js';
-import { modelOption, selectValues } from '../models.js';
+import { modelOption, selectValues, thoughtLevelOption } from '../models.js';
+export function supportsHttpMcp(init) {
+    if (init?.agentCapabilities?.mcpCapabilities?.http)
+        return true;
+    if (init?.agentCapabilities?.mcpCapabilities?.http === false)
+        return false;
+    // Local `agy acp` (1.5.x) supports Streamable HTTP MCP in session/new even when
+    // initializeResult omits `agentCapabilities.mcpCapabilities`.
+    const name = init?.agentInfo?.name ?? '';
+    const meta = init?.agentCapabilities?._meta;
+    return (name === 'Antigravity ACP Server' ||
+        (!!meta && typeof meta === 'object' && 'antigravity' in meta));
+}
 /** One process per adapter, serialized by the adapter. No credentials or history are persisted here. */
 export class AcpClient {
     config;
@@ -161,6 +173,27 @@ export class AcpClient {
             configId: option.id,
             value: wanted,
         }), this.config.requestTimeoutMs, signal);
+    }
+    async selectThoughtLevel(session, reasoningEffort, signal) {
+        if (!reasoningEffort || reasoningEffort === 'off')
+            return;
+        const option = thoughtLevelOption(session);
+        if (!option)
+            return;
+        const mapped = reasoningEffort === 'max' ? 'xhigh' : reasoningEffort;
+        const values = selectValues(option);
+        if (!values.some((c) => c.value === mapped) || option.currentValue === mapped)
+            return;
+        try {
+            await this.bounded(this.connection.agent.request(methods.agent.session.setConfigOption, {
+                sessionId: session.sessionId,
+                configId: option.id,
+                value: mapped,
+            }), this.config.requestTimeoutMs, signal);
+        }
+        catch {
+            // Some models may reject specific thought_level values; fall back to server default.
+        }
     }
     prompt(sessionId, text, signal, timeoutMs = this.config.timeoutMs) {
         if (this.unusedSession?.sessionId === sessionId)

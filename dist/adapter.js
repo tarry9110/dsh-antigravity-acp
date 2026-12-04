@@ -1,5 +1,5 @@
 import { LlmAdapter, ReasoningEffortId, } from '@deepseek-ai/dsh-llm';
-import { AcpClient } from './acp/client.js';
+import { AcpClient, supportsHttpMcp } from './acp/client.js';
 import { EventMapper, finishReason } from './acp/events.js';
 import { aborted, acpError, classify } from './acp/errors.js';
 import { modelCatalog } from './models.js';
@@ -94,7 +94,7 @@ export class AntigravityAcpAdapter extends LlmAdapter {
                     this.catalog = modelCatalog(await this.client.newSession(this.lifetime.signal, false));
                     if (this.config.toolPolicy === 'bridge' &&
                         this.catalog.length &&
-                        this.client.initializeResult?.agentCapabilities?.mcpCapabilities?.http) {
+                        supportsHttpMcp(this.client.initializeResult)) {
                         const ready = this.controlClient;
                         this.controlClient = new AcpClient(this.config, this.runtime, this.warn);
                         await this.tools.acceptReadyClient(ready);
@@ -199,6 +199,7 @@ export class AntigravityAcpAdapter extends LlmAdapter {
             sessionId = session.sessionId;
             this.catalog = modelCatalog(session);
             await client.selectModel(session, options.model, options.signal);
+            await client.selectThoughtLevel(session, options.reasoningEffort, options.signal);
             this.generations++;
             const nativeTools = () => {
                 error = acpError('Antigravity attempted native agent tool activity. This provider supports text only; tools remain unavailable on this route.', 'ACP_NATIVE_TOOLS_UNSUPPORTED');

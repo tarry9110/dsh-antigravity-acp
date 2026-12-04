@@ -1,10 +1,19 @@
 - insert:
     - id: llm-antigravity-acp
       name: dsh-antigravity-acp
-
-# Fresh chats use this provider immediately; saved profile/session selections
-# remain higher-priority choices in DSH's normal configuration composition.
-- id: agent-default-model
-  config:
-    provider: antigravity-acp
-    model: server-default
+      config:
+        autoInstall: true
+        toolPolicy: bridge
+        maxBridgeTools: 1024
+        maxMcpCatalogBytes: 48000
+        contextWindow: 1000000
+        maxActiveToolSessions: 1
+        idleProcessTimeoutMs: 180000
+        timeoutMs: 600000
+        toolTimeoutMs: 900000
+        enforceSubagentRoute: true
+        defaultSubagentRoute:
+          provider: deepseek-account
+          model: deepseek-flash
+          reasoningEffort: high
+        commanderProtocolEnabled: true

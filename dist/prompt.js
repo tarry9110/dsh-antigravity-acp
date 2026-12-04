@@ -1,4 +1,5 @@
 import { acpError } from './acp/errors.js';
+import { renderCommanderProtocol } from './config.js';
 /**
  * Antigravity silently cuts one ACP user request after ~192,000 UTF-8 bytes,
  * from the tail, whether the prompt is one text block, several blocks or
@@ -95,6 +96,9 @@ export function planPrompt(options, config) {
     validate(options, config);
     const limit = config.maxPromptBytes;
     const bridged = config.toolPolicy === 'bridge' && !!options.tools?.length;
+    const commanderProtocol = bridged && config.commanderProtocolEnabled && !options.purpose
+        ? renderCommanderProtocol(config)
+        : '';
     const currentIndex = latestHumanIndex(options.messages);
     let task = currentIndex >= 0 ? textOf(options.messages[currentIndex]) : undefined;
     let system = options.system ?? null;
@@ -105,9 +109,10 @@ export function planPrompt(options, config) {
         'DeepSeek Harness owns this conversation. Produce only the next assistant response using the supplied conversation.',
         ...(bridged
             ? [
-                'Use only tools supplied by the dsh-bridge MCP server. These are the real DeepSeek Harness tools, including file and terminal tools. Call them using their MCP names and schemas.',
-                'Never use built-in Antigravity tools, slash commands, skills, file access, terminals, or network tools outside dsh-bridge. Do not use a native tool to find MCP tools; the MCP catalog is already supplied.',
+                'Use only tools supplied by the dsh MCP server. These are the real DeepSeek Harness tools, including file, terminal (pwsh/bash), and subagent delegation tools. Call them using their MCP names and schemas. If an additional DSH/MCP tool is not listed directly, call dsh_tool_search to discover its schema and dsh_tool_call to invoke it.',
+                'Never use built-in Antigravity tools, slash commands, skills, file access, terminals, or network tools outside the dsh MCP server. Do not use a native tool to find MCP tools; the MCP catalog is already supplied.',
                 'Each MCP call is executed by DSH with its current permissions. A denied or failed tool result is authoritative; do not bypass it or repeat the action through another tool.',
+                ...(commanderProtocol ? [commanderProtocol] : []),
             ]
             : [
                 'This is a text-only backend. Do not invoke native tools, slash commands, skills, file access, terminals, network tools, or MCP.',

@@ -45,13 +45,17 @@ Automatic downloads support all three operating systems on x64 and arm64.
 
 In DSH's plugin manager, install using the repository URL:
 
-https://github.com/dannndouglas/dsh-antigravity-acp
+https://github.com/tarry9110/dsh-antigravity-acp
 
 For a terminal installation:
 
 ```sh
-dsh plugin --profile web add git+https://github.com/dannndouglas/dsh-antigravity-acp.git
+dsh plugin --profile web add git+https://github.com/tarry9110/dsh-antigravity-acp.git
 ```
+
+For a prebuilt package, download `dsh-antigravity-acp-0.4.0.tgz` from the
+[v0.4.0 release](https://github.com/tarry9110/dsh-antigravity-acp/releases/tag/v0.4.0)
+and install that file.
 
 Open the profile and send a message. After installing or updating in DSH Desktop,
 fully quit DSH and reopen it: an open host can retain the previous plugin module
@@ -70,7 +74,7 @@ installation. Development checkout:
 npm ci
 npm run check
 npm pack
-dsh plugin --profile web add /absolute/path/to/dsh-antigravity-acp-0.3.7.tgz
+dsh plugin --profile web add /absolute/path/to/dsh-antigravity-acp-0.4.0.tgz
 ```
 
 ## How tools work
